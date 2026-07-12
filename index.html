@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="data:;base64,iVBORw0KGgo=">
+    <title>🕒 Dual World Time: EST & IST</title>
+    <style>
+        /* (Your existing CSS remains exactly the same) */
+        :root { --clock-size: 300px; }
+        body {
+            display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0;
+            background: linear-gradient(135deg, #0f2027, #203a43, #2c5364); color: #fff;
+            font-family: 'Courier New', monospace; flex-direction: column; transition: background 0.5s;
+        }
+        .world-clock-container { display: flex; gap: 50px; flex-wrap: wrap; justify-content: center; align-items: center; }
+        .clock-wrapper { display: flex; flex-direction: column; align-items: center; text-align: center; }
+        .clock-label { font-size: 2rem; font-weight: bold; margin-bottom: 20px; }
+        .clock-container {
+            position: relative; width: var(--clock-size); height: var(--clock-size); border-radius: 50%;
+            border: 5px solid var(--clock-color); background: rgba(0,0,0,0.4); display: flex;
+            justify-content: center; align-items: center; transition: transform 0.4s;
+        }
+        .clock-container:hover { transform: scale(1.05); }
+        .digital-inside {
+            position: absolute; top: 60%; transform: translateY(-50%); font-size: 1.5rem;
+            font-weight: bold; color: var(--digital-inside-color); text-shadow: 0 0 8px var(--digital-inside-color);
+            z-index: 50; pointer-events: none;
+        }
+        .hand { position: absolute; transform-origin: bottom center; border-radius: 5px; transition: transform 0.1s cubic-bezier(0.9,0,0.1,1); }
+        .hour-hand { width: 8px; height: calc(var(--clock-size) * 0.25); background: var(--hour-hand-color); z-index: 10; }
+        .minute-hand { width: 6px; height: calc(var(--clock-size) * 0.35); background: var(--minute-hand-color); z-index: 20; }
+        .second-hand { width: 2px; height: calc(var(--clock-size) * 0.45); background: var(--second-hand-color); z-index: 30; box-shadow: 0 0 10px var(--second-hand-color); }
+        .center-pin { position: absolute; width: 15px; height: 15px; border-radius: 50%; background: var(--center-dot-color); z-index: 40; box-shadow: 0 0 10px var(--center-dot-color); }
+        #estLabel { color: #FFFF00; text-shadow: 0 0 10px rgba(255,255,0,0.7); }
+        #estClockContainer {
+            --clock-color: #FFFF00; --hour-hand-color: #FFD700; --minute-hand-color: #FFFF00;
+            --second-hand-color: #FFD700; --center-dot-color: #FFFF00; --digital-inside-color: #FFFF00;
+            box-shadow: 0 0 20px rgba(255,255,0,0.7), 0 0 40px rgba(255,255,0,0.3), inset 0 0 10px rgba(0,0,0,0.5);
+        }
+        #istLabel { color: #00FFFF; text-shadow: 0 0 10px rgba(0,255,255,0.7); }
+        #istClockContainer {
+            --clock-color: #00FFFF; --hour-hand-color: #00FF00; --minute-hand-color: #00FFFF;
+            --second-hand-color: #00FF00; --center-dot-color: #00FFFF; --digital-inside-color: #00FF00;
+            box-shadow: 0 0 20px rgba(0,255,255,0.7), 0 0 40px rgba(0,255,255,0.3), inset 0 0 10px rgba(0,0,0,0.5);
+        }
+        .digital-display-bottom {
+            margin-top: 40px; padding: 15px 30px; font-size: 1.5rem; font-weight: bold;
+            background: rgba(0,0,0,0.6); border-radius: 12px; text-align: center; max-width: 90vw; line-height: 1.2; color: #fff;
+        }
+        #bottomEST { color: #FFFF00; text-shadow: 0 0 10px #FFFF00, 0 0 20px rgba(255,255,0,0.5); padding-right: 5px; }
+        #bottomIST { color: #00FFFF; text-shadow: 0 0 10px #00FFFF, 0 0 20px rgba(0,255,255,0.5); padding-left: 5px; }
+        @media (max-width: 768px) {
+            :root { --clock-size: 250px; }
+            .world-clock-container { flex-direction: column; }
+            .digital-inside { font-size: 1.2rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="world-clock-container">
+        <!-- EST Clock -->
+        <div class="clock-wrapper">
+            <div class="clock-label" id="estLabel">Eastern Time (EST)</div>
+            <div class="clock-container" id="estClockContainer">
+                <div class="hand hour-hand" id="estHourHand"></div>
+                <div class="hand minute-hand" id="estMinuteHand"></div>
+                <div class="hand second-hand" id="estSecondHand"></div>
+                <div class="center-pin"></div>
+                <div class="digital-inside" id="estDigitalInside"></div>
+            </div>
+        </div>
+        <!-- IST Clock -->
+        <div class="clock-wrapper">
+            <div class="clock-label" id="istLabel">India Time (IST)</div>
+            <div class="clock-container" id="istClockContainer">
+                <div class="hand hour-hand" id="istHourHand"></div>
+                <div class="hand minute-hand" id="istMinuteHand"></div>
+                <div class="hand second-hand" id="istSecondHand"></div>
+                <div class="center-pin"></div>
+                <div class="digital-inside" id="istDigitalInside"></div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="digital-display-bottom">
+        <span id="bottomEST"></span>
+        <span class="separator"> | </span>
+        <span id="bottomIST"></span>
+    </div>
+
+    <script>
+        (function() {
+            // --- DOM element references ---
+            const estHourHand = document.getElementById('estHourHand');
+            const estMinuteHand = document.getElementById('estMinuteHand');
+            const estSecondHand = document.getElementById('estSecondHand');
+            const istHourHand = document.getElementById('istHourHand');
+            const istMinuteHand = document.getElementById('istMinuteHand');
+            const istSecondHand = document.getElementById('istSecondHand');
+            const estDigitalInside = document.getElementById('estDigitalInside');
+            const istDigitalInside = document.getElementById('istDigitalInside');
+            const bottomEST = document.getElementById('bottomEST');
+            const bottomIST = document.getElementById('bottomIST');
+            const estLabel = document.getElementById('estLabel');
+
+            const TIMEZONE_EST = 'America/New_York';
+            const TIMEZONE_IST = 'Asia/Kolkata';
+
+            let intervalId = null;
+
+            // --- Core update function (same logic, but we'll keep it efficient) ---
+            function updateClocks() {
+                // EST
+                const estData = getTimeZoneData(TIMEZONE_EST);
+                updateAnalogClock(estData.analogDate, estHourHand, estMinuteHand, estSecondHand);
+                estLabel.textContent = `Eastern Time (${estData.abbr})`;
+                const estTimeShort = formatTimeShort(estData.formattedTime);
+                estDigitalInside.textContent = estTimeShort;
+
+                // IST
+                const istData = getTimeZoneData(TIMEZONE_IST);
+                updateAnalogClock(istData.analogDate, istHourHand, istMinuteHand, istSecondHand);
+                const istTimeShort = formatTimeShort(istData.formattedTime);
+                istDigitalInside.textContent = istTimeShort;
+
+                // Title (HH:MM:SS without AM/PM)
+                const estTimeForTitle = estData.formattedTime.split(' ').slice(0, -1).join(' '); // removes AM/PM and zone
+                const istTimeForTitle = istData.formattedTime.split(' ').slice(0, -1).join(' ');
+                document.title = `🕒 ${estTimeForTitle} / ${istTimeForTitle}`;
+
+                // Footer
+                bottomEST.textContent = `${estData.abbr}: ${estData.formattedTime}`;
+                bottomIST.textContent = `IST: ${istData.formattedTime}`;
+            }
+
+            // Helper: format time as "HH:MM AM/PM"
+            function formatTimeShort(fullTime) {
+                const parts = fullTime.split(' ');
+                const timePart = parts.slice(0, -1).join(' '); // e.g. "3:45:30 PM"
+                // Remove seconds if desired – currently showing seconds, keep as is
+                return timePart;
+            }
+
+            function getTimeZoneData(timeZone) {
+                const now = new Date();
+                const options = { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true, timeZone: timeZone, timeZoneName: 'short' };
+                const formattedTime = now.toLocaleTimeString('en-US', options);
+                const parts = new Intl.DateTimeFormat('en-US', options).formatToParts(now);
+                const abbrPart = parts.find(p => p.type === 'timeZoneName');
+                const abbr = abbrPart ? abbrPart.value : (timeZone === TIMEZONE_IST ? 'IST' : 'EST');
+
+                // For analog hands (24h)
+                const analogParts = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone: timeZone }).formatToParts(now);
+                const analogDate = new Date();
+                analogDate.setHours(parseInt(analogParts.find(p => p.type === 'hour').value));
+                analogDate.setMinutes(parseInt(analogParts.find(p => p.type === 'minute').value));
+                analogDate.setSeconds(parseInt(analogParts.find(p => p.type === 'second').value));
+
+                return { formattedTime, analogDate, abbr };
+            }
+
+            function updateAnalogClock(dateObj, hourHand, minuteHand, secondHand) {
+                const hours = dateObj.getHours();
+                const minutes = dateObj.getMinutes();
+                const seconds = dateObj.getSeconds();
+                const secondDegrees = (seconds * 6) + 180;
+                const minuteDegrees = (minutes * 6) + (seconds * 0.1) + 180;
+                const hourDegrees = (hours % 12 * 30) + (minutes * 0.5) + 180;
+                secondHand.style.transform = `rotate(${secondDegrees}deg)`;
+                minuteHand.style.transform = `rotate(${minuteDegrees}deg)`;
+                hourHand.style.transform = `rotate(${hourDegrees}deg)`;
+            }
+
+            // --- Timer management ---
+            function startTimer() {
+                if (intervalId) clearInterval(intervalId);
+                intervalId = setInterval(updateClocks, 1000);
+            }
+
+            function stopTimer() {
+                if (intervalId) {
+                    clearInterval(intervalId);
+                    intervalId = null;
+                }
+            }
+
+            // --- Event handlers to keep time fresh when tab becomes active ---
+            function onVisible() {
+                updateClocks();           // show correct time immediately
+                // Restart timer to avoid cumulative throttling (optional, but safe)
+                startTimer();
+            }
+
+            function onHidden() {
+                // We keep the timer running, but you could optionally stop it.
+                // Keeping it running allows the title to update (though throttled).
+            }
+
+            // Visibility change
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') {
+                    onVisible();
+                } else {
+                    onHidden();
+                }
+            });
+
+            // Window focus (catches some cases where visibilitychange may not fire)
+            window.addEventListener('focus', onVisible);
+
+            // Pageshow (for back/forward cache)
+            window.addEventListener('pageshow', onVisible);
+
+            // Initialize
+            window.onload = () => {
+                updateClocks();
+                startTimer();
+            };
+
+            // Optional: smooth scaling on orientation change (unchanged)
+            window.addEventListener("orientationchange", () => {
+                document.querySelectorAll('.clock-container').forEach(container => {
+                    container.style.transform = "scale(0.9)";
+                    setTimeout(() => container.style.transform = "scale(1)", 300);
+                });
+            });
+
+            // --- (Optional) Web Worker for more robust background timing ---
+            // If the above still doesn't keep the title updating well enough in Edge,
+            // you can uncomment the following Worker code. It runs the timer in a
+            // separate thread, which may be throttled less aggressively.
+            /*
+            if (window.Worker) {
+                // Create a blob URL for the worker
+                const workerCode = `
+                    let workerInterval = null;
+                    self.onmessage = function(e) {
+                        if (e.data === 'start') {
+                            if (workerInterval) clearInterval(workerInterval);
+                            workerInterval = setInterval(() => self.postMessage('tick'), 1000);
+                        } else if (e.data === 'stop') {
+                            if (workerInterval) clearInterval(workerInterval);
+                            workerInterval = null;
+                        }
+                    };
+                `;
+                const blob = new Blob([workerCode], { type: 'application/javascript' });
+                const workerUrl = URL.createObjectURL(blob);
+                const worker = new Worker(workerUrl);
+                
+                // Replace the main timer with worker messages
+                function startWorkerTimer() {
+                    worker.postMessage('start');
+                }
+                function stopWorkerTimer() {
+                    worker.postMessage('stop');
+                }
+                
+                worker.onmessage = function(e) {
+                    if (e.data === 'tick') {
+                        updateClocks();
+                    }
+                };
+                
+                // Use worker instead of setInterval
+                window.onload = () => {
+                    updateClocks();
+                    startWorkerTimer();
+                };
+                
+                // Adjust event handlers to start/stop worker
+                document.addEventListener('visibilitychange', () => {
+                    if (document.visibilityState === 'visible') {
+                        onVisible();
+                        startWorkerTimer();  // ensure worker is running
+                    } else {
+                        // optionally stop worker to save resources, but keeping it may help
+                        // stopWorkerTimer();
+                    }
+                });
+                
+                window.addEventListener('focus', onVisible);
+                window.addEventListener('pageshow', onVisible);
+            }
+            */
+        })();
+    </script>
+</body>
+</html>
